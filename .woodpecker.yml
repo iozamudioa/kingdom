@@ -9,6 +9,7 @@ steps:
     commands:
       - java -version
       - mvn -version
+      - mvn -B -pl kingdom-bastion -am test -Dtest=MongoAudienceStateAdapterTest,AudienceRecoveryTest -Dsurefire.failIfNoSpecifiedTests=false
       - mvn -B clean deploy -DskipTests -DaltDeploymentRepository=kingdom-snapshots::https://nexus.ioza.dev/repository/kingdom-snapshots/
 
   - name: publish-bastion
