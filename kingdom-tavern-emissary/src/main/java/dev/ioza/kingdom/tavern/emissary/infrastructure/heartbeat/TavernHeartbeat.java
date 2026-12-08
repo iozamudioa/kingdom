@@ -23,6 +23,8 @@ public class TavernHeartbeat {
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
     private volatile boolean registered;
+    private volatile String instanceId;
+    private volatile boolean stopping;
 
     public TavernHeartbeat(TavernManifestFactory manifestFactory, EmissaryService emissaryService,
             Environment environment) {
@@ -45,13 +47,24 @@ public class TavernHeartbeat {
     }
 
     @PreDestroy
-    public void stop() {
+    public synchronized void stop() {
 
         scheduler.shutdownNow();
+        stopping = true;
+        if (instanceId != null) {
+            try {
+                emissaryService.unregister(instanceId);
+                log.info("Tavern instance unregistered: " + instanceId);
+            } catch (Exception ex) {
+                log.log(Level.WARNING, "Unable to unregister tavern; Bastion will detect its absence", ex);
+            }
+        }
 
     }
 
-    private void heartbeat() {
+    private synchronized void heartbeat() {
+
+        if (stopping) return;
 
         try {
 
@@ -60,6 +73,7 @@ public class TavernHeartbeat {
             manifestFactory.initialize(port);
 
             TavernManifest manifest = manifestFactory.create();
+            instanceId = manifest.instanceId();
 
             log.info("Registering ... " + manifest.toString());
 

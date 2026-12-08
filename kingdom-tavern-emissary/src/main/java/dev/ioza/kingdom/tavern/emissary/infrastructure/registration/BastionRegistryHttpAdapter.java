@@ -3,6 +3,9 @@ package dev.ioza.kingdom.tavern.emissary.infrastructure.registration;
 import org.springframework.web.client.RestClient;
 import dev.ioza.kingdom.contracts.TavernManifest;
 import java.util.Map;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import dev.ioza.kingdom.tavern.emissary.application.port.out.BastionRegistryPort;
 
 
@@ -14,7 +17,10 @@ public class BastionRegistryHttpAdapter implements BastionRegistryPort {
 
     public BastionRegistryHttpAdapter(String bastionUrl, String username, String password) {
 
-        this.restClient = RestClient.builder().baseUrl(bastionUrl)
+        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3)).build());
+        factory.setReadTimeout(Duration.ofSeconds(5));
+        this.restClient = RestClient.builder().baseUrl(bastionUrl).requestFactory(factory)
                 .defaultHeaders(headers -> headers.setBasicAuth(username, password)).build();
     }
 
@@ -32,6 +38,7 @@ public class BastionRegistryHttpAdapter implements BastionRegistryPort {
 
     @Override
     public void unregister(String instanceId) {
-        throw new UnsupportedOperationException("Unimplemented method 'unregister'");
+        restClient.delete().uri(REGISTRATION_PATH + "/{instanceId}", instanceId)
+                .retrieve().toBodilessEntity();
     }
 }

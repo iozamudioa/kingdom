@@ -18,6 +18,7 @@ public interface TavernRegistryPort {
     boolean exists(String instanceId);
 
     long count();
+    long revision();
 
     Optional<TavernResolution> resolve(String host, String path);
 

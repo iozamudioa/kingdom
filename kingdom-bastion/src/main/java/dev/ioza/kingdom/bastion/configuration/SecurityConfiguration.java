@@ -36,6 +36,7 @@ public class SecurityConfiguration {
                                                 "/audience/backchannel-logout")
                                 .permitAll()
                                 .pathMatchers("/internal/kingdom/taverns",
+                                                "/internal/kingdom/taverns/**",
                                                 "/internal/kingdom/health")
                                 .hasRole("TAVERN")
                                 .pathMatchers("/internal/kingdom/tavern-definitions/**",

@@ -7,4 +7,5 @@ import reactor.core.publisher.Mono;
 public interface TavernPersistencePort {
     Mono<TavernManifest> save(TavernManifest manifest);
     Flux<TavernManifest> findAll();
+    Mono<Void> delete(String instanceId);
 }

@@ -1,6 +1,8 @@
 package dev.ioza.kingdom.bastion.adapters.out.mongo;
 
 import java.time.Instant;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import dev.ioza.kingdom.bastion.adapters.out.mongo.documents.TavernDoc;
 import dev.ioza.kingdom.bastion.adapters.out.mongo.repositories.TavernMongoRepository;
@@ -16,6 +18,9 @@ public class TavernMongoAdapter implements TavernPersistencePort {
 
     private final TavernMongoRepository repository;
 
+    @Value("${kingdom.registry.lease:PT2H}")
+    private Duration lease = Duration.ofHours(2);
+
     @Override
     public Mono<TavernManifest> save(TavernManifest manifest) {
         Instant now = Instant.now();
@@ -29,6 +34,11 @@ public class TavernMongoAdapter implements TavernPersistencePort {
 
     @Override
     public Flux<TavernManifest> findAll() {
-        return repository.findAll().map(TavernDoc::manifest);
+        return repository.findByLastSeenAtAfter(Instant.now().minus(lease)).map(TavernDoc::manifest);
+    }
+
+    @Override
+    public Mono<Void> delete(String instanceId) {
+        return repository.deleteById(instanceId);
     }
 }

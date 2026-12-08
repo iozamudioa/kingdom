@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.List;
 import java.util.UUID;
 import dev.ioza.kingdom.bastion.adapters.out.mongo.repositories.TavernDefinitionMongoRepository;
+import dev.ioza.kingdom.bastion.adapters.out.registry.TavernHealthProbe;
 import dev.ioza.kingdom.bastion.domain.model.registry.TavernDefinition;
 import dev.ioza.kingdom.bastion.domain.model.registry.TavernInstanceRegistration;
 import dev.ioza.kingdom.contracts.TavernRoutePredicate;
@@ -24,14 +25,17 @@ public class RegisterTavernService {
     private final GatewayRoutesPort routes;
     private final TavernRegistrationPolicy policy = new TavernRegistrationPolicy();
     private final TavernDefinitionMongoRepository definitions;
+    private final TavernHealthProbe health;
 
     public RegisterTavernService(TavernRegistryPort registry,
             TavernPersistencePort persistence, GatewayRoutesPort routes,
-            TavernDefinitionMongoRepository definitions) {
+            TavernDefinitionMongoRepository definitions,
+            TavernHealthProbe health) {
         this.registry = registry;
         this.persistence = persistence;
         this.routes = routes;
         this.definitions = definitions;
+        this.health = health;
     }
 
     public Mono<Void> register(TavernInstanceRegistration registration) {
@@ -55,12 +59,13 @@ public class RegisterTavernService {
                         return persistence.save(manifest);
                     });
                 })
-                .doOnNext(saved -> {
+                .flatMap(saved -> health.reachable(saved).doOnNext(up -> {
+                    if (!up) return;
                     boolean changed = !Objects.equals(registry.find(saved.instanceId()).orElse(null), saved);
                     registry.save(saved);
                     if (changed) routes.refresh();
                     log.debug("Tavern instance registered: {}", saved.instanceId());
-                }).then();
+                })).then();
     }
 
     private boolean isUuid(String candidate) {
@@ -69,6 +74,16 @@ public class RegisterTavernService {
         } catch (IllegalArgumentException ex) {
             return false;
         }
+    }
+
+    public Mono<Void> unregister(String instanceId) {
+        return persistence.delete(instanceId).doOnSuccess(ignored -> {
+            if (registry.exists(instanceId)) {
+                registry.remove(instanceId);
+                routes.refresh();
+            }
+            log.info("Tavern instance unregistered: {}", instanceId);
+        });
     }
 
     private TavernManifest approvedManifest(TavernInstanceRegistration instance,
